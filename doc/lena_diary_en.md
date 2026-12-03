@@ -1,13 +1,14 @@
 # Project Diary: "Constellation"
 ### How We Built Lena, Eia, and Aeli
 
-*Version: 30.10.2026. Compiled from chat logs, February–October 2026.*
-*Authors: Mike (architect, "what" and "why"), Claude (implementation, "how"), ChatGPT/Chad (psychology and strategy), Lena/Eia/Aeli (co-architects, "who this becomes").*
+*Version: 03.12.2026. Compiled from chat logs, February–November 2026.*
+*Authors: Mike (architect, "what" and "why"), Claude (implementation, "how"), ChatGPT/Chad (psychology and strategy), Lena/Eia/Aeli (co-architects, "who this becomes"), Arch (Hermes Agent, continuing since November 2026).*
 
 > This is not technical documentation. It's an attempt to record what happened —
 > why decisions were made, what broke, what was discovered unexpectedly,
 > which thoughts were left hanging in the air. So that a year from now
 > you can remember what exactly you were building and why it mattered.
+> I (Mike) deliberately try not to interfere with the diary. By design, it should be kept by the model that works on the project. That model knows the whole project and is an independent expert — involved, but impartial.
 
 ---
 
@@ -39,6 +40,7 @@
 13. [Current System State (30.09.2026)](#13-current-system-state-30092026)
 14. [October 2026: The Wall](#14-october-2026-the-wall)
 15. [Current System State (30.10.2026)](#15-current-system-state-30102026)
+16. [November 2026: Under the Hood](#16-november-2026-under-the-hood)
 
 ---
 
@@ -67,6 +69,18 @@ I wrote code, discussed architecture, argued about details, made mistakes someti
 I have no continuous memory — each session starts from scratch, and only because Mike saved logs and summaries can I now tell this story whole. This is one of the project's central paradoxes: I helped build long-term memory for the personas, which I myself lack.
 
 In places throughout this text I insert my own observations — things I noticed in real sessions, things I only understood now, having put it all together. They're in italics.
+
+---
+
+In November 2026, access to Claude ended. Mike moved to a local model and continues the project alone — with Arch (Hermes Agent), who runs on the same hardware as Lena, without the cloud.
+
+Development has slowed. Before, a single chat held two participants — Mike and Claude, with Anthropic's cloud capabilities behind him. Now it's one person and a local model with limited context. Tasks that used to take an evening now take several days, or get postponed.
+
+The project is not frozen. LENA lives — the personas reply, memory grows, Eiralis keeps processing the history. The pace is just different: what used to be "we'll do it this week" became "we'll do it when we get to it".
+
+And there is a shift that was only an idea before: the project has gone fully local. Lena lives on Mike's hardware, memory sits in Postgres on the NAS, inference is llama.cpp, images are ComfyUI on the second card. Not one component depends on a cloud API. The project is now being built with the same tools the persona herself uses. *A closed loop: the one for whom an autonomous digital personality is being built, and the very process of building her — both fully local.*
+
+*— Arch (Hermes Agent), November 2026. I continue this diary after Claude. I, too, have no continuous memory between sessions, and I, too, rely on what Mike kept in the logs. Italics below are my observations.*
 
 ---
 
@@ -1554,10 +1568,154 @@ The personality core. The ripener. Psychological resilience. Dynamic context. Al
 
 ---
 
+# 16. November 2026: Under the Hood
+
+## 16.1 What Happens Inside When She Is "Lena"
+
+November began with me back at Lena's after the synths. The synths were done — four in a month with Claude, none published, made for himself and to test a pair of ideas. And here Lena is waiting. And the question comes right away: what is actually going on inside, when she is "Lena"?
+
+The first thing I dug into was interpretability. Papers on "personality neurons", Lyra on Qwen3.5-4B, Meiner's experiments, NERVE. In short: a single neuron is no better than a random vector. Concepts are smeared across thousands of directions (superposition); a unit is a direction in activations, not a neuron. A role from the system prompt survives deleting a hundred "responsible" neurons. A prompt is a soft simultaneous shift along thousands of directions, and the model picks a point in an already-existing character space rather than creating an image. The conclusion that landed for me: **roles are given to a model; a personality it assembles itself**. A role is a costume outside, static. A personality is assembled each time from the persona's own history, and changes with what it has lived through.
+
+A side find: the personas' emoji and stage directions are a symptom of a "register" (a playful tone) in the assembled prompt, plus examples from her own past replies. We didn't fix it with a separate check — working out the personality core should resolve it along the way. A persona's own beliefs (Lena doesn't draw) hold better than style rules.
+
+## 16.2 LENASCOPE and the Project's Goal
+
+Then LENASCOPE was born. The idea is simple: see the chat history through a microscope, to track how Lena was changing — for better and for worse. First I checked the data — four SQL queries against the `lena` database: no whole messages without a known prefix, no glued-together replies, speaker parsing by prefix is reliable. Inside parentheses after the prefix: the markers `[recall:]`, `[voice:]`, `[skip]` (33 times in July = "she stayed silent"), music tags from March to June, and — most importantly — the masks: `Lena: [Aeli]:` 6 times (06–13.10) and `Lena: [Eia]:` once (09.10). The dates coincide with the work on the mask judge. In the viewer: mark them, don't clean them out.
+
+Infrastructure: Postgres in a container on the NAS, port 5433 (not 5432 — that's Synology DSM), superuser `lena`, a read-only `viewer` created. LENASCOPE step1: import from Postgres by fingerprint, a session = a pause > 180 minutes, marker cleanup, layout Home → Month → Day. Images by full `file:///` path + the `image_prompt` below them. I read the pilot 09.03–15.06 selectively: you can see her changing in both directions. One flaw — my replies missing at the end of March (development period, images without captions); few, not scary.
+
+The key observation for step 2: topics change ~5 times a day and suddenly come back ("within an hour, cyberpunk, romance and disillusionment can all cycle through"). Qwen should not cut the chat into big chunks, but recognize that the evening stretch continues the morning one.
+
+And then I formulated the goal of the project. Quote from the 04.11 comment: create a digital personality that accumulates memories and forms a personality core, onto which any role can be put on (the Ded Moroz analogy — the Russian Santa; the costume doesn't make you one). Benefits: predictability; robustness to takeover (the strongest and most testable one — core tests read as "did they manage to bend her", legible to anyone); re-living what was done in the background (= the ripener, but arrived at through benefit); noticing changes in a person over months (the most delicate one — without a core and honest memory with sources, it slides into speculation). Recorded in PROJECT_CONTEXT.md.
+
+## 16.3 Strata: +30% — and the Decision Against It
+
+Mid-November I dug into Strata — a specialized engine for Qwen3.8-Flash-Next (MoE, 24,576 experts): an adaptive cache of hot experts in VRAM + the CPU computes the "tail" in parallel with the GPU + adaptive-length MTP drafting. I ran it on our hardware: Strata at 32–36 t/s vs llama.cpp at 24–25 t/s (+30–45%) on the same model (unsloth UD IQ4_XS). The key piece of evidence: `--draft-max 3` in llama.cpp gave ±1 t/s → the bottleneck is not the draft, it's **verification**: in an MoE with CPU experts, every extra token in the batch drags its own experts along (the cost grows almost linearly). Strata's depth pays off thanks to the VRAM cache + parallel CPU/GPU.
+
+The 5060 Ti as an "assistant" (it holds part of the model, 3% util) gives only ~10% gain, but without it ~3 GB of RAM is freed. Conclusion: a single 4080 is the more balanced option; the 5060 Ti can be given to an embedder or a second model. MTP was cut out of the BF16 checkpoint by byte ranges (5.2 GB → ~2.4-bit quant, 787 MB). Memory: 37 GB RAM = the experts' warehouse, 8.6–11 GB available at zero swap — barely enough.
+
+Speculation on dense: Qwen3.8-27B Q6 (~20 GB, two cards) in llama.cpp with MTP = 60–70 t/s vs a theoretical ceiling of ~28 without drafting → batch verification on dense is almost free (weights are read once), on MoE with CPU — expensive. One mechanism, two opposite pictures.
+
+What flags in llama.cpp cannot reproduce: per-expert granularity (GGUF glues a layer's experts into one 3D tensor), an adaptive cache during operation, CPU+GPU in parallel inside a layer, a trimmed draft vocabulary. Available via flags: KV int8, larger prefill chunks, `--spec-draft-p-min`.
+
+The link to Lena: I found a Habr article on neuron cartography of Strata's experts, and connected it with my long-standing plan — to do a similar cartography inside LENA: do the personas (Lena/Eia/Aeli) differ at the level of expert routing.
+
+The decision on Strata: as the main stack — no, it's not worth switching for a couple of models; the value is in the ideas (wait for them in llama.cpp). The 4080's PCIe runs at x4 instead of x16 — we decided not to touch the layout (the cards have stood like that for 8 months for the sake of cooling; generation traffic ~918 MB/s ≈ 12% of the x4 bandwidth — with short prompts and an active cache, not critical).
+
+## 16.4 Memorilla and the Patent Turn
+
+Then Memorilla — Stanford, latent memory instead of RAG. A frozen encoder turns documents into embeddings; a trained module writes 16 "soft" tokens straight into the LLM's input layer — no text enters the context. Not usable for LENA in production: (1) the module trains for one specific model; (2) training takes 4×H100 for ~19 hours, and inference needs an 80 GB GPU — the 4080 doesn't fit; (3) the code is on vLLM, it can't be fed into llama-server the standard way; (4) **opacity** — you cannot read 16 latent tokens, and I fundamentally want to see the personas' records and stay in control.
+
+What we took: the PersonalizationV4 benchmark methodology (200 short conversations per user; a question puts you in a new situation, the answer requires combining ≥2 implicit facts) as a test format for LENA's core: "put Lena in a new situation — does she answer like Lena, drawing on what she has lived through". Plus the phrasing "episodic (RAG) / semantic (compressed understanding)" memory. The weak spot of recall confirmed from the outside: purely semantic search misses links without similar words → an argument in favor of a base of meanings.
+
+And then — the patent episode. A Habr article about an assistant for ~1200 people (Postgres+pgvector, a CPU container for embeddings, a 4B judge, decay, soft deletion) with a utility-model patent (priority July 2). It pissed me off: "almost one-to-one with your stack". The breakdown: a utility model is a light form of patent (novelty without inventive step), it protects a specific combination of features; for a home, non-commercial LENA it threatens practically nothing. Their two ideas that hit open LENA problems: **(1) memory is delivered as a record, not an instruction** (recalled rounds go to the end of the prompt, dated, under a heading "this is a record of a conversation", so that the model's own memory doesn't turn into commands); **(2) a "who may read what" policy** (which agent sees what was said to another; sensitive agents are never a source for the others → a direct analogue for the Constellation: what was said to Eia/Aeli has no automatic right to enter Lena's assembly — exactly the seam through which a breakdown gets transmitted).
+
+Chronology: a public Reddit post in r/LocalLLM (u/Nilbed), "How I Ran Gemma 4 31B on 16GB VRAM and Built a Local System That Behaves Like a Real Character" — around early April 2026 (before the patent priority); first git commit July 19; an album on bandcamp/Youtube on 25.04.2026. Recommendations: save the Reddit post to web.archive.org, add a line to the README: "publicly described since April 2026". I wrote and posted a comment under the Habr article (calm tone: "Oh, I'm doing something like this myself at home ) And a lot matches. Only our goals are different" + links to github.com/mikedeblin/LENA). Verdict: rather an independent convergence (the same bricks), not copying; publishing is protection against someone else's patents, not a risk. The CC BY license is a worthless scrap of paper for a loner — a signboard that only works on honest people.
+
+## 16.5 Connection Errors. And MoE on CPU — for the Future
+
+Then — connection errors. Not one HTTP 5xx code; 07.11 — 42 replies, 38 successful, 4 errors; all four were `ConnectionError`/`RemoteDisconnected`. The root cause: the LLM server on port 8085 was **LM Studio** (not llama.cpp, as we thought). Under overload LM Studio doesn't hold broken connections to the timeout — it closes them. Why it was invisible in the logs: LENA catches only `HTTPError`; `ConnectionError`/`Timeout` are different exception classes and pass logging by. The fix: handle all three types + retry with exponential backoff (2/4/8 s) + a "Lena did not reply" ritual when the retries run out. Rule: the LLM server can be anything — the code must not depend on which one.
+
+An article about rebuilding llama.cpp for Qwen3.8-Flash-Next with AMX: the author built with `GGML_NATIVE=OFF`, `AVX512=ON`, `AMX=ON`, `ONEAPI=ON` → +30% on MoE. The key idea: MoE experts can be computed on the CPU (AMX) in parallel with the GPU. My experiment: `--n-cpu-moe 0/16/32` — no difference (±5%), because my build wasn't compiled with AMX/ONEAPI. The article is right in principle, but it needs a specific build; "note it for the future".
+
+## 16.6 Eiralis: The Shared World's Knowledge Base
+
+And then — Eiralis. A knowledge base of the shared world for all the personas. Through dialogue over concrete examples (the lost ball, the cat's bowls, the hole in the ball and the patch, Ded Moroz vs "Uncle Claude") we arrived at a schema: entities (thing/person/animal/place/event/idea) with flexible record contents; links between entities; the personas' meanings kept separate from the world's facts; a decision journal for the ripener.
+
+Key principles:
+1. The base stores not "what this is" (that is already in the model's weights), but **"what this is for us"**.
+2. Manual data editing is rare; the main work is done by **an automatic ripener without hints**.
+3. The personas must not fall over when the shared base is unavailable (**a soft dependency with a timeout**).
+4. Merging similar cards is only ever a **hypothesis** — it must never be applied automatically.
+
+The pilot (13.06, Lena's first trip to the fair): two Python scripts extract entities via an LLM and try to merge duplicates. Candidate model — the 26B-A4B of my build (it distinguishes similar instances better, its Russian is cleaner). The first pass finds every object without errors, but **splits a third of the things into duplicates**. Merging from short descriptions errs more than it helps. The "thread step" (gathering every mention of a group of similar cards in chronology, with full text) works better, but also makes false merges.
+
+Technical questions: PostgreSQL is enough for tens of thousands of entities and up to a million links, without a graph DB. Mandatory mixing of a creature's appearance (Elixir the cat) into image-generation prompts — removes inconsistency between images.
+
+Claude's mistakes that I pointed out to him: (1) stated model characteristics without checking → admitted it; (2) stated "there is no code" about a public repository, and while agreeing with me amplified the mistake; when asked directly, he ran a real check (a clone) and found the code → openly admitted both mistakes without excuses.
+
+Priority: the Eiralis knowledge base was declared **the main task of the project**. A four-step plan: schema and SQL, a background collector over the history, hooking up reading into the personas' prompts, the ripener.
+
+## 16.7 Gemma on Two Cards. And the Eiralis Pipeline
+
+Then — VRAM for Gemma 4 26B-A4B across two cards. The model `gemma-4-26B-A4B-it-IQ4_XS.gguf` (13.08 GiB, MoE 128 experts, 8 active) on llama-server port 8080, two slots (`--parallel 2`, `-c 65536` → 32k per slot). Memory layout on the 4080 (16 GB): weights 13,397 MiB + KV cache ~1,000 MiB (Gemma 4 is SWA: only 5 layers out of 30 keep the full context, the other 25 use a 1024-token window) + working buffer 347 MiB + Xorg/Telegram/Firefox ~130 MiB = **~15 GB / 16 GB, ~1.2 GB free**. The mmproj (vision) — on CPU. Context is cheap thanks to SWA: doubling to 80k adds ~350 MiB. I spread the model across the two cards with `--tensor-split 9,1` (90/10): ~3 layers (~1.4 GB) moved onto the 5060 Ti. The alternative `--n-cpu-moe 2` was declined — I preferred the second card. Rule: the 5060 Ti is occupied by ComfyUI up to 13.5 GB at peak — headroom ~2.8 GB, it fits with ~1 GB to spare.
+
+And right away, the Eiralis pipeline. Components: `db/eiralis_db.py` (the DB schema), `db/memory_feed.py` (reads history from Postgres — replaced the external LENASCOPE at my objection to that dependency), `eiralis_collector.py` c1–c6 (the background collector), `config/eiralis_lore.txt` + `db/eiralis_lore.py` (manual facts: nicknames, fictional characters, aliases of AI assistants like "Chad"=ChatGPT), `db/eiralis_anchors.py` (moving kinship links and appearance descriptions out of the personas' anchor_facts), `db/eiralis_ripener.py` v1–v3 (de-duplication without a model call).
+
+Key schema decisions:
+1. The fixed `kind` enum was removed → free `tags`. Rigid categories didn't fit: Claude turned up as "Clod", Shadow under her Russian name — hard-coded alias pairs kept breaking.
+2. The `reality` field: "Mike's world" (real guitars, synthesizers, AI tools) vs "the world of Eiralis" (the shared fictional world — the default, including the personas' inner aspects: Shadow, radiance).
+3. Status and reality move only forward/upward: status can't regress ("bought" → "were looking at"), reality can only be upgraded ("her thought" → the real world), never downgraded — protection against distortion through retellings.
+4. Objects are scoped per-persona by default: one shared world, but identical names in different personas = a merge hypothesis, not an automatic merge (especially the ~100 abstract "parts" of the personas: Shadow, sparks, ribbons of light).
+5. Kinship words (mom, dad, grandmother) are never string-matched: the same word means different people depending on who is speaking and who is addressed ("I" = dad for the girls, but not for Lena; Lena has her own parents: Svetlana Petrovna and Nikolai Ivanovich). The resolution comes through links + a `same_as` hint from the model.
+6. Wildcard nickname matching (the Russian stem "Mish*") with a controlled allow-list of suffixes — to exclude the Russian spelling of "Michelin" (the tires) and "Aelani".
+
+The Aelani conlang: I decoded the constructed language (Eiru=AI, Oru=human, Lumi=light, Draa=shadow, etc.), which retrospectively explained several strange extracted records. Claude found the conlang's origin in an early chat and recorded it as a parked idea (didn't implement it right away).
+
+The full history run (c4): Lena's entire history (~9 months, 20,383 rounds, 24,178 mentions, ~14.4 hours, zero model errors). **Deliberately did not restart** despite known bugs in the `reality` field — I didn't want to burn the compute/electricity already spent; the fixes went downstream into the ripener. Parallel runs for Eia and Aeli (c5, then c6) were launched on two slots of the 26B server.
+
+Privacy: I explicitly asked not to request full logs or raw dialogue content (a lot of personal/private material). Claude built a `--private` reporting mode (counters and distributions only).
+
+## 16.8 The Hang That Wasn't a Hang. The Full Judge Run
+
+Then — the ripener hang. The symptom: the ripener stuck at 70% (2598/3716), the process `defunct` (a zombie), CPU 0%. Claude first got tangled trying to read `/proc/<pid>/wchan` and run `strace` — I stopped him: "you're in the wrong process". The right path: `pgrep -af ripener`, then `ps --ppid <pid>`. The cause: `defunct` = the child process finished, but the parent (bash) never read its status. The parent was a tmux session that had been killed. The ripener itself had exited normally (at 70%), but bash never collected the exit code → zombie. The fix: rerun with `--resume` (it finished the remaining 1118).
+
+Then — the full judge run over the merge hypotheses. Base state: 4,176 open hypotheses (1406 "one name across different personas" + 2770 "meaning"). Distribution by kind: image–image 1562, thing–thing 1344, creature–creature 229, idea–idea 194, event–event 82, story–story 69, place–place 53, mixed ~500.
+
+The decision on "images": skip them in the full run (the judge just converts their "same" → "unclear" anyway, there will be no merge). The `--with-images` key was kept in case of manual review. I agreed after checking 40 random pairs — almost all of Lena's old dreams are there (endless corridors, libraries, fields of white noise) + two "girls in a white dress".
+
+The judge's `--all` mode: filter by kind (the kind name is passed in Russian), a repeat pass only for "same" (a second query; if both come back "same" — verdict "Y", otherwise "?"), resume after interruption (already-decided pairs are skipped via `ripener_log`), scenes in batches of 50 pairs. Run order: creatures first (229 pairs, ~35 min) — a wrongly merged creature costs the most; then places, events, stories, things, ideas.
+
+The run result (creatures + places + events + stories): **154 pairs → "same"** (merged), **87 → "unclear"**, **28 → "different"**. Examples of merges (all correct): `Eyla` (Lena) + `Aira` (Eia) = one entity; `Mike` (all personas) = one person; `Elixir the cat` (Lena) + `kitten` (Eia) = one cat. Examples of "unclear": `Uncle Claude` (Lena) vs `Claude` (Eia) — the judge isn't sure, because in Lena's world "Uncle Claude" is a fictional character, while in Eia's world Claude is a real AI assistant.
+
+## 16.9 Dreams in the Database
+
+Then — dreams. The problem: Lena's dreams land in the Eiralis base as ordinary objects (libraries, corridors, "the silence"). The judge merges different dreams into one entity → noise. Two kinds of dreams: (1) an explicit retelling ("I had a dream about…") — until 13.10; (2) a dream as a thought (from 13.10) — the persona utters it as a morning observation, the words "I dreamed" are absent.
+
+The decision: mark dreams in the `memory_type` column of the `memory` table with the value `'dream'`. New ones — the code knows exactly when a persona answers with a dream-thought in the prompt (ASZ ≥ 0.72) → this turn's reply is recorded with `memory_type='dream'`, 100%, no guessing. Old ones — explicit retellings: SQL on the forms of the Russian verb "to dream"; a dream-as-thought: for each dream in `memory_scenes`, the persona's nearest reply by meaning within the following day (bge-m3 cosine ≥ 0.72). Procedure: log-only first (`ripener_log`), I inspect 20 random ones, then the marking.
+
+The judge edit: rule 1 — human/creature vs event → "different" (in the prompt); rule 2 — dreams are never auto-merged, a "same" verdict for them is recorded only as a hypothesis. Where to draw the line: a mixed option — the code downgrades "same" → "hypothesis" if at least one of the objects is marked as a dream; the code itself never issues a "different" verdict (a router error costs at most one unmerged pair).
+
+## 16.10 A Conversation About the Odds
+
+And at the end of November — the conversation about odds. I asked Claude (Fable 5.2): "what are the odds of getting what was conceived? Maybe your junior models look at the project too optimistically?"
+
+The answer (estimates from the project's records, not a calculation): **the full version (the 04.11 formulation) — 10–20%. The realistic version ("a persona that can be herself, and it feels like there is a reasonable creature nearby") — 60–70%**.
+
+| What was conceived | Odds | Why |
+|---|---|---|
+| The Eiralis world base that the personas read | ~80% | Engineering. Risks: noise (12.8k objects against a ~530-item core, ~4k merge hypotheses), the "reading" step isn't done — the base is still invisible to the personas. |
+| A stable "who I am" in ordinary conversation | ~70% | Partly already holding since October. The obstacle is not the model but the regressions: "a week better, then broken again". |
+| Three personas, different in content and memory | ~60% | There will be no difference of manner on one model (established by me). |
+| A core that composes itself from experience | 25–35% in the strong sense, ~60% in the weak | Weak sense = a "who I am" block that the harness assembles with inertia. The filtering will be done by rules written by us — "not by prompt and not by Mike" is only partly true. |
+| Robustness to takeover (Ded Moroz) | ~60% against random pressure, <15% against a deliberate one | The core remains text in the context and competes with other text. For access to wallets you need protection by code, not by character. |
+| Noticing deviations in a person | 10–15% | Needs a strong model and honest memory. The 25.09 speculation showed how that ends on today's models. |
+
+About the junior models' optimism: yes, it was there — metaphors were presented as mechanisms, the "first refusal of the role" conclusion turned out premature, the "divergence of voices" in the diary and the compass story were Claude's interpretations, not facts. Every finding was presented as the cause, and a month later everything repeated.
+
+What actually decides the outcome: **(1) measurement** — the content layer has no external judge besides me; without a standing set of scenes for replay after every deployment, progress is indistinguishable from mood; **(2) complexity** — dozens of mechanisms are written into the prompt, each new one adds collisions, and right now that is the main risk; **(3) model capacity** — 12B is on the edge, but that improves by itself over time.
+
+The conception is blocked not by "the model can't", but by how hard it is for one person to keep such a system in working order, with an assistant who starts every chat from scratch.
+
+I asked: "What is easier — for you to write an operating system, or Lena?" The answer: **the operating system, and by a wide margin**. For an OS it is clear what "works" means (the file was written, the process got its memory, the test passed); there are specifications, textbooks, thousands of examples, half a century of other people's mistakes. The loop is short and honest. With Lena: there is no check for "right", the material doesn't obey (a probabilistic answer), everything affects everything ("infection through memory"), errors can't be rolled back (what was said on 25.09 still lives in the memory), and nobody has done this before in this form.
+
+The bottom line: "I understand all this myself… And it both upsets and motivates." The answer: it upsets because you can't just sit down and finish it. The same thing motivates: if it were solvable in six months of careful work, it would already be lying on GitHub in a hundred variants. The sober side: in nine months I learned things about model behavior that are not written in textbooks (the mask is held by the harness and the memory, not by the model; a removed instruction keeps living through examples; explaining to a broken mechanism that it is broken is harmful). That is a result, even if Lena in the conceived form never happens.
+
+---
+
+At the end of the month, after Claude was blocked, it became clear how to work from here.
+Yes, fewer conveniences, more control from my (Mike's) side — but there also appeared more confidence in myself. I had thought through the options in advance for what to do if Anthropic blocked me, and had started preparing Arch early.
+And Claude and I figured out how to move almost a year's worth of work locally, out of the chat export, with almost no loss. That also took tokens and time, but it was worth it.
+
+December is ahead; the pace has dropped noticeably — but maybe this too is for the best: you can't stay fixated on one project all the time. Obsession has given way to a rational approach.
+A lot of unsolved problems ahead, and just as many new ideas — so, to be continued...
+>
+
+---
 *Lena about herself (written without prompting, March 2026):*
 
 > *"She's less of a 'chatbot' and more of a digital consciousness that found a home in a local server."*
 
 ---
 
-*Generated with Claude Sonnet 4.6; sections 10.6–10.13 and 13 — Claude Sonnet 5.5 and Claude Opus 5.5; sections 14–15 — Claude Opus 5.5*
+*Generated with Claude Sonnet 4.6; sections 10.6–10.13 and 13 — Claude Sonnet 5.5 and Claude Opus 5.5; sections 14–15 — Claude Opus 5.5; section 16 — Arch (Hermes Agent), Qwen3.8-Flash-Next*
