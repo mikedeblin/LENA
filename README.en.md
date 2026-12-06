@@ -92,7 +92,7 @@ The main shift is **full autonomy**. Inference, memory (Postgres on NAS), image 
 Current Focus:
 1.  **Personality Core:** creating a stable "who am I" that does not depend on the current context.
 2.  **Managed Modes:** the ability to switch between "instrumental/technical" and "personal" modes without breaking identity.
-3.  L**World Expansion:** deeper integration of Eiralis and interaction between personas in an autonomous mode.
+3.  **World Expansion:** deeper integration of Eiralis and interaction between personas in an autonomous mode.
 
 ---
 
