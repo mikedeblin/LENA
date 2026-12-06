@@ -1,3 +1,6 @@
+🇷🇺 **Русский** | 🇬🇧 [English](README.en.md)
+
+
 # LENA — Local Emergent Neural Assistant (проект «Созвездие»)
 
 **LENA** (Local Emergent Neural Assistant — локальный эмерджентный нейроассистент) — личный некоммерческий ИИ-проект
