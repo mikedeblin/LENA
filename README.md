@@ -122,7 +122,7 @@
 - **CPU:** Ryzen 3900X
 - **RAM:** 64 ГБ
 - **GPU 1 (Main):** RTX 5060 Ti 16 ГБ — Gemma 4 26B MoE (основной чат)
-- **GPU 2 (Support):** RTX 5060 Ti 16 ГБ — Gemma 4 4B (semantic/judge) + ComfyUI + bge-m3
+- **GPU 2 (Support):** RTX 5060 Ti 16 ГБ — Gemma 4 E4B (semantic/judge) + ComfyUI + bge-m3
 - **NAS (Synology):** PostgreSQL + pgvector, фоновый воркер в Docker
 
 Без облака. Без подписок. Без внешних API.
@@ -138,7 +138,7 @@
 | Эмбеддинги            | bge-m3 (1024-dim)                                         |
 | Фоновые процессы      | Собственный воркер в Docker на NAS                        |
 | Генерация изображений | ComfyUI                                                   |
-| TTS                   | Silero v5 (индивидуальные голоса)                         |
+| TTS                   | Silero v5                                                 |
 | База данных           | PostgreSQL + pgvector                                     |
 | Веб-фреймворк         | Flask + Waitress                                          |
 | Групповой чат         | Собственный сервер (FastAPI + WebSocket) + Арбитр раундов |

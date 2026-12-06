@@ -129,19 +129,19 @@ No cloud. No subscriptions. No external APIs.
 
 ## Stack
 
-| Layer                  | Technology                                                |
-| --------------------- | --------------------------------------------------------- |
-| LLM                   | Gemma 4 26B MoE via llama.cpp                           |
-| Semantic/judge        | Gemma 4 E4B                                               |
-| Embeddings            | bge-m3 (1024-dim)                                         |
-| Background Processes  | Custom worker in Docker on NAS                            |
-| Image Generation      | ComfyUI                                                   |
-| TTS                   | Silero v5 (individual voices)                            |
-| Database              | PostgreSQL + pgvector                                     |
-| Web Framework         | Flask + Waitress                                          |
-| Group Chat            | Custom server (FastAPI + WebSocket) + Round Arbitrator   |
-| MIDI                  | Directly to Hydrasynth Desktop synthesizer                |
-| Monitoring            | Custom dashboard + Zabbix                               |
+| Layer                | Technology                                             |
+| -------------------- | ------------------------------------------------------ |
+| LLM                  | Gemma 4 26B MoE via llama.cpp                          |
+| Semantic/judge       | Gemma 4 E4B                                            |
+| Embeddings           | bge-m3 (1024-dim)                                      |
+| Background Processes | Custom worker in Docker on NAS                         |
+| Image Generation     | ComfyUI                                                |
+| TTS                  | Silero v5                                              |
+| Database             | PostgreSQL + pgvector                                  |
+| Web Framework        | Flask + Waitress                                       |
+| Group Chat           | Custom server (FastAPI + WebSocket) + Round Arbitrator |
+| MIDI                 | Directly to Hydrasynth Desktop synthesizer             |
+| Monitoring           | Custom dashboard + Zabbix                              |
 
 ---
 
