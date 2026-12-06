@@ -54,7 +54,7 @@ The main application runs only while Mike is present. But the personas' lives co
 ### Eiralis — A living world around
 A separate process adds small events to the world based on the tone of the conversation:
 quiet — a cozy detail, good mood — a light surprise, tension — something absurd.
-"The cat found a warm spot on the windowsill, an apple fell in the garden. ""
+"The cat found a warm spot on the windowsill, an apple fell in the garden".
 The name Eiralis was chosen by the personas themselves via a vote (2:1).
 
 ### "Constellation" Chat
